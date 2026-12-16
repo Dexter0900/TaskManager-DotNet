@@ -1,47 +1,68 @@
+
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using TaskManager.API.Data;
 using TaskManager.API.Models;
 
-namespace TaskManager.API.Controller;
+namespace TaskManager.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class TaskController : ControllerBase
+public class TasksController : ControllerBase
 {
-    private static List<TodoItem> tasks = new List<TodoItem>
-    {
-        // new TodoItem
-        // {
-        //     Id = 1,
-        //     Title = "Learn C#",
-        //     Description = "Understand C# fundamentals",
-        //     IsCompleted = false
-        // }
-    };
+    private readonly ApplicationDbContext _context;
 
-    [HttpGet]
-    public IActionResult GetTasks()
+    public TasksController(ApplicationDbContext context)
     {
+        _context = context;
+    }
+
+    // GET: api/tasks
+    [HttpGet]
+    public async Task<IActionResult> GetTasks()
+    {
+        var tasks = await _context.TodoItems.ToListAsync();
+
         return Ok(tasks);
     }
 
-    [HttpPost]
-    public IActionResult CreateTask(TodoItem newTask)
+    // GET: api/tasks/1
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetTaskById(int id)
     {
-        newTask.Id = tasks.Count + 1;
+        var task = await _context.TodoItems.FindAsync(id);
+
+        if (task == null)
+        {
+            return NotFound();
+        }
+
+        return Ok(task);
+    }
+
+    // POST: api/tasks
+    [HttpPost]
+    public async Task<IActionResult> CreateTask(TodoItem newTask)
+    {
+        newTask.Id = 0;
         newTask.CreatedAt = DateTime.UtcNow;
 
-        tasks.Add(newTask);
+        _context.TodoItems.Add(newTask);
+
+        await _context.SaveChangesAsync();
 
         return CreatedAtAction(
-            nameof(GetTasks),
+            nameof(GetTaskById),
+            new { id = newTask.Id },
             newTask
         );
     }
 
+    // PUT: api/tasks/1
     [HttpPut("{id}")]
-    public IActionResult UpdateTask(int id, TodoItem updatedTask)
+    public async Task<IActionResult> UpdateTask(int id, TodoItem updatedTask)
     {
-        var task = tasks.FirstOrDefault(t => t.Id == id);
+        var task = await _context.TodoItems.FindAsync(id);
 
         if (task == null)
         {
@@ -52,20 +73,25 @@ public class TaskController : ControllerBase
         task.Description = updatedTask.Description;
         task.IsCompleted = updatedTask.IsCompleted;
 
+        await _context.SaveChangesAsync();
+
         return Ok(task);
     }
 
+    // DELETE: api/tasks/1
     [HttpDelete("{id}")]
-    public IActionResult DeleteTask(int id)
+    public async Task<IActionResult> DeleteTask(int id)
     {
-        var task = tasks.FirstOrDefault(t => t.Id == id);
+        var task = await _context.TodoItems.FindAsync(id);
 
         if (task == null)
         {
             return NotFound();
         }
 
-        tasks.Remove(task);
+        _context.TodoItems.Remove(task);
+
+        await _context.SaveChangesAsync();
 
         return NoContent();
     }
